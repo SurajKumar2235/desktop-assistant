@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.109.0",
+    "langchain-core>=1.9.3",
+    "langchain-groq>=1.2.1",
     "pydantic>=2.6.0",
     "python-dotenv>=1.0.0",
     "requests>=2.31.0",

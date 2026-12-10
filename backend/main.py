@@ -11,6 +11,12 @@ import uvicorn
 import json
 import os
 
+try:
+    from tools.qa import QATool
+except ImportError:
+    from backend.tools.qa import QATool
+
+
 app = FastAPI(title="AI Assistant Backend", version="1.0.0")
 
 # Enable CORS for Electron renderer
@@ -27,8 +33,23 @@ MCP_CONFIG_FILE = "mcp_config.json"
 
 class ChatRequest(BaseModel):
     prompt: str
+    context: Optional[str] = ""
+    answer: Optional[str] = None
     stream: Optional[bool] = False
     model: Optional[str] = "default"
+
+
+_qa_tools: Dict[str, QATool] = {}
+
+
+def get_qa_tool(model: Optional[str] = None) -> QATool:
+    """Return a cached QATool instance for the requested model."""
+    resolved_model = None if not model or model == "default" else model
+    cache_key = resolved_model or "__default__"
+    if cache_key not in _qa_tools:
+        _qa_tools[cache_key] = QATool(model=resolved_model)
+    print("Tool initialized:", _qa_tools[cache_key])
+    return _qa_tools[cache_key]
 
 class ChatResponse(BaseModel):
     response: str
@@ -82,22 +103,27 @@ async def chat_endpoint(request: ChatRequest):
     if not prompt:
         raise HTTPException(status_code=400, detail="Prompt cannot be empty")
 
-    # In production, this forwards to OpenAI, Ollama, Anthropic or local model
-    # Here we demonstrate reactive intelligent routing
-    lower_prompt = prompt.lower()
+    try:
+        qa = get_qa_tool(model=request.model)
+    except ValueError as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
-    if "tool" in lower_prompt or "capability" in lower_prompt:
-        active = [t["name"] for t in TOOLS if t["enabled"]]
-        reply = f"Currently active capabilities: {', '.join(active)}. You can customize these in mcp_config.json."
-    elif "status" in lower_prompt or "health" in lower_prompt:
-        reply = "FastAPI backend is operational at 100% capacity. Ready to execute LLM workflows."
-    else:
-        reply = f"Processed through FastAPI backend: '{prompt}'. Ready for tool invocation and LLM inference."
+    try:
+        reply = await qa.aquestion_answer(
+            context=request.context or "",
+            question=prompt,
+            answer=request.answer,
+        )
+        print("QA Response:", reply)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"LLM pipeline error: {e}")
 
     return ChatResponse(
         response=reply,
         status="success",
-        tool_calls=[]
+        tool_calls=[{"tool": "qa", "status": "completed"}],
     )
 
 @app.post("/api/settings")
