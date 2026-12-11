@@ -10,6 +10,7 @@ export class AvatarController {
     // States: 'idle', 'listening', 'thinking', 'speaking'
     this.state = 'idle';
     this.audioLevel = 0; // 0.0 to 1.0
+    this.paused = false;
 
     // Theme color palettes
     this.themes = {
@@ -420,8 +421,16 @@ export class AvatarController {
     });
   }
 
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    if (!this.paused) {
+      this.clock.getDelta();
+    }
+  }
+
   animate() {
     requestAnimationFrame(() => this.animate());
+    if (this.paused) return;
 
     const delta = this.clock.getDelta();
     const time = this.clock.getElapsedTime();

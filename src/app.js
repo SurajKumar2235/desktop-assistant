@@ -21,6 +21,7 @@ class ChatAssistantApp {
     this.pinBtn = document.getElementById('pin-btn');
     this.minimizeBtn = document.getElementById('minimize-btn');
     this.closeBtn = document.getElementById('close-btn');
+    this.floatingLauncher = document.getElementById('floating-launcher');
 
     this.settings = {
       provider: 'mock', // 'mock', 'fastapi', 'ollama', 'openai'
@@ -34,7 +35,9 @@ class ChatAssistantApp {
     this.loadSettings();
     this.initAvatar();
     this.initAudio();
+    this.setupFloatingLauncher();
     this.setupEventListeners();
+    this.initWindowMode();
     this.checkInitialPinStatus();
   }
 
@@ -122,6 +125,110 @@ class ChatAssistantApp {
         this.micBtn.classList.remove('active');
       }
     }
+
+    if (this.floatingLauncher) {
+      this.floatingLauncher.classList.remove('state-idle', 'state-listening', 'state-thinking', 'state-speaking');
+      this.floatingLauncher.classList.add(`state-${state}`);
+    }
+  }
+
+  applyWindowMode(expanded, pinned) {
+    const isExpanded = Boolean(expanded);
+    document.body.classList.toggle('collapsed-mode', !isExpanded);
+
+    if (this.avatar) {
+      this.avatar.setPaused(!isExpanded);
+      if (isExpanded) {
+        requestAnimationFrame(() => this.avatar.onResize());
+      }
+    }
+
+    if (this.pinBtn && pinned !== undefined) {
+      this.pinBtn.classList.toggle('active', Boolean(pinned));
+    }
+  }
+
+  async initWindowMode() {
+    if (!window.electronAPI) {
+      this.applyWindowMode(true, true);
+      return;
+    }
+
+    if (window.electronAPI.onModeChanged) {
+      window.electronAPI.onModeChanged(({ expanded, pinned }) => {
+        this.applyWindowMode(expanded, pinned);
+      });
+    }
+
+    if (window.electronAPI.getMode) {
+      try {
+        const mode = await window.electronAPI.getMode();
+        this.applyWindowMode(mode.expanded, mode.pinned);
+      } catch (err) {
+        console.warn('Could not read window mode:', err);
+      }
+    }
+  }
+
+  setupFloatingLauncher() {
+    if (!this.floatingLauncher) return;
+
+    let pointerId = null;
+    let startScreenX = 0;
+    let startScreenY = 0;
+    let startWinX = 0;
+    let startWinY = 0;
+    let hasDragged = false;
+    const DRAG_THRESHOLD_PX = 5;
+
+    this.floatingLauncher.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      pointerId = e.pointerId;
+      startScreenX = e.screenX;
+      startScreenY = e.screenY;
+      startWinX = window.screenX;
+      startWinY = window.screenY;
+      hasDragged = false;
+      this.floatingLauncher.setPointerCapture(pointerId);
+    });
+
+    this.floatingLauncher.addEventListener('pointermove', (e) => {
+      if (pointerId !== e.pointerId) return;
+      const dx = e.screenX - startScreenX;
+      const dy = e.screenY - startScreenY;
+
+      if (!hasDragged && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
+        hasDragged = true;
+        this.floatingLauncher.classList.add('dragging');
+      }
+
+      if (hasDragged && window.electronAPI && window.electronAPI.setPosition) {
+        window.electronAPI.setPosition(startWinX + dx, startWinY + dy);
+      }
+    });
+
+    const endInteraction = (e) => {
+      if (pointerId !== e.pointerId) return;
+      if (this.floatingLauncher.hasPointerCapture(pointerId)) {
+        this.floatingLauncher.releasePointerCapture(pointerId);
+      }
+      pointerId = null;
+      this.floatingLauncher.classList.remove('dragging');
+
+      if (!hasDragged && window.electronAPI && window.electronAPI.expand) {
+        window.electronAPI.expand();
+      }
+    };
+
+    this.floatingLauncher.addEventListener('pointerup', endInteraction);
+    this.floatingLauncher.addEventListener('pointercancel', endInteraction);
+
+    this.floatingLauncher.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (window.electronAPI && window.electronAPI.showLauncherMenu) {
+        window.electronAPI.showLauncherMenu();
+      }
+    });
   }
 
   async checkInitialPinStatus() {

@@ -16,7 +16,18 @@
   </script>
 </head>
 
-<body>
+<body class="collapsed-mode">
+  <button
+    id="floating-launcher"
+    class="floating-launcher state-idle"
+    title="Open AURA AI (Click to open, Drag to move, Right-click for options)"
+    aria-label="Open AURA AI Assistant"
+  >
+    <span class="launcher-ring"></span>
+    <span class="launcher-core"></span>
+    <span class="launcher-status-dot"></span>
+  </button>
+
   <div class="app-container">
     <!-- Header -->
     <header class="window-header">
@@ -39,12 +50,12 @@
             </path>
           </svg>
         </button>
-        <button id="minimize-btn" class="icon-btn" title="Minimize">
+        <button id="minimize-btn" class="icon-btn" title="Collapse to Floating Button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
         </button>
-        <button id="close-btn" class="icon-btn close-btn" title="Hide to Tray">
+        <button id="close-btn" class="icon-btn close-btn" title="Collapse to Floating Button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -60,7 +71,7 @@
         <span id="status-text">Online & Ready</span>
       </div>
       <div id="avatar-canvas-container"></div>
-      <div class="shortcut-hint">Press Alt+Space anytime</div>
+      <div class="shortcut-hint">Alt+Space or Ctrl+Shift+Space</div>
     </section>
 
     <!-- Chat & Interaction Section -->
